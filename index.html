@@ -1,0 +1,535 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>Krain Deploy GUI</title>
+<script src="https://cdn.jsdelivr.net/npm/ethers@6.13.0/dist/ethers.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #eef1ef;
+    --card: #ffffff;
+    --ink: #16211b;
+    --muted: #5c6a62;
+    --line: #d9e0db;
+    --accent: #166b34;
+    --accent-ink: #ffffff;
+    --accent-soft: #e6f3ea;
+    --green: #14713a;
+    --green-bg: #e7f4ec;
+    --red: #b3261e;
+    --red-bg: #fbeae9;
+    --amber: #7a5200;
+    --amber-bg: #fdf3d3;
+    --pill-bg: #e3eae5;
+    --field-bg: #ffffff;
+    --shadow: 0 1px 2px rgba(18, 32, 24, .05), 0 4px 14px rgba(18, 32, 24, .05);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0d1210;
+      --card: #151c18;
+      --ink: #e4ece7;
+      --muted: #9aaba1;
+      --line: #2a352f;
+      --accent: #2f9e57;
+      --accent-ink: #06130b;
+      --accent-soft: #1b2a21;
+      --green: #5cc985;
+      --green-bg: #16281d;
+      --red: #ff8a80;
+      --red-bg: #331b19;
+      --amber: #f2c94c;
+      --amber-bg: #2e2712;
+      --pill-bg: #1d2721;
+      --field-bg: #0f1512;
+      --shadow: none;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    line-height: 1.55;
+    font-size: 16px;
+  }
+  .wrap { max-width: 680px; margin: 0 auto; padding: 1.4rem 1rem 2.6rem; }
+  header.top {
+    display: flex; flex-wrap: wrap; align-items: center; gap: .6rem;
+    margin-bottom: .3rem;
+  }
+  h1 { font-size: 1.35rem; line-height: 1.25; margin: 0; flex: 1 1 240px; letter-spacing: -.01em; }
+  .pill {
+    display: inline-flex; align-items: center; gap: .45rem;
+    font-size: .83rem; font-weight: 600;
+    padding: .35rem .75rem; border-radius: 999px;
+    background: var(--pill-bg); border: 1px solid var(--line);
+    white-space: nowrap; min-height: 2rem;
+  }
+  .pill .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); flex: none; }
+  .pill.off .dot { background: var(--red); }
+  .sub { color: var(--muted); margin: 0 0 1.15rem; font-size: .93rem; }
+  .sub a { color: var(--accent); font-weight: 600; }
+  a { color: var(--accent); }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+    padding: 1.05rem 1.15rem 1.15rem; margin-bottom: .9rem; box-shadow: var(--shadow);
+  }
+  .card h2 { font-size: 1.02rem; margin: 0 0 .45rem; display: flex; align-items: center; gap: .55rem; }
+  .step {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 1.55rem; height: 1.55rem; flex: none;
+    border-radius: 6px; background: var(--accent); color: var(--accent-ink);
+    font-size: .88rem; font-weight: 700;
+  }
+  .card p { margin: .4rem 0; }
+  .muted { color: var(--muted); font-size: .92rem; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; word-break: break-all; font-size: .9rem; }
+  .ok { color: var(--green); font-weight: 600; }
+  .bad { color: var(--red); font-weight: 600; }
+  .warn, .good {
+    border-radius: 8px; padding: .65rem .8rem; font-size: .92rem; margin-top: .55rem;
+  }
+  .warn { background: var(--amber-bg); border: 1px solid var(--amber); color: var(--ink); }
+  .good { background: var(--green-bg); border: 1px solid var(--green); }
+  button {
+    font: inherit; font-size: .98rem; cursor: pointer;
+    border-radius: 8px; border: 1px solid var(--line);
+    background: var(--card); color: var(--ink);
+    padding: .55rem 1.1rem; min-height: 2.75rem;
+  }
+  button:active { transform: translateY(1px); }
+  button:disabled { cursor: not-allowed; opacity: .45; }
+  button:disabled:active { transform: none; }
+  button.primary {
+    background: var(--accent); color: var(--accent-ink); border: none;
+    width: 100%; padding: .8rem 1rem; font-size: 1.03rem; font-weight: 650;
+  }
+  button.primary.inline { width: auto; flex: 1; }
+  button.ghost { font-size: .9rem; padding: .4rem .85rem; min-height: 2.5rem; }
+  .row { display: flex; gap: .5rem; margin-top: .65rem; flex-wrap: wrap; align-items: center; }
+  label { font-weight: 600; display: block; margin-top: .7rem; }
+  input[type="password"], input[type="text"] {
+    width: 100%; padding: .65rem .7rem; font-size: 1rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    border: 1px solid var(--line); border-radius: 8px; margin-top: .3rem;
+    background: var(--field-bg); color: var(--ink); min-height: 2.75rem;
+  }
+  input:focus-visible, button:focus-visible, summary:focus-visible, a:focus-visible {
+    outline: 2px solid var(--accent); outline-offset: 2px;
+  }
+  .kv { display: grid; grid-template-columns: 5.2rem 1fr; gap: .3rem .9rem; font-size: .95rem; margin: .55rem 0 0; }
+  .kv dt { color: var(--muted); }
+  .kv dd { margin: 0; min-width: 0; }
+  #status { white-space: pre-wrap; margin-top: .7rem; font-size: .94rem; }
+  #result { display: none; }
+  #result p { margin: .55rem 0; }
+  .copy-btn { font-size: .82rem; padding: .2rem .6rem; min-height: 2rem; margin-left: .45rem; vertical-align: middle; }
+  .count-big { font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+  details { margin-top: .2rem; }
+  details summary { cursor: pointer; font-weight: 650; padding: .35rem 0; min-height: 2.25rem; }
+  footer { color: var(--muted); font-size: .84rem; text-align: center; margin-top: 1.4rem; }
+  @media (max-width: 420px) {
+    .kv { grid-template-columns: 4.4rem 1fr; }
+    h1 { font-size: 1.22rem; }
+    .pill { white-space: normal; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>Deploy KrainCounter on KRAIN Testnet</h1>
+    <span class="pill" id="net-pill"><span class="dot"></span><span id="net-status">Checking network…</span></span>
+  </header>
+  <p class="sub">KRAIN Testnet · Chain ID 412346 · <a href="https://testnet-explorer.krain.ai" target="_blank" rel="noopener">Explorer</a> · <a href="https://testnet-faucet.krain.ai" target="_blank" rel="noopener">Faucet</a> · <a href="https://app.krain.ai/testnet" target="_blank" rel="noopener">Krain testnet page</a></p>
+
+  <!-- STEP 1 -->
+  <section class="card" id="step1">
+    <h2><span class="step">1</span>Connect wallet</h2>
+    <p class="muted">Connect with your browser wallet (MetaMask, Rabby, or any injected wallet). The deployment is signed in your wallet — no private key is typed here.</p>
+    <div class="row">
+      <button id="connect" class="primary inline" type="button">Connect Wallet</button>
+      <button id="disconnect" class="ghost" type="button" style="display:none">Disconnect</button>
+    </div>
+    <div id="wallet-diag"></div>
+    <p id="connect-msg" class="muted"></p>
+  </section>
+
+  <!-- STEP 2 -->
+  <section class="card" id="step2">
+    <h2><span class="step">2</span>Review</h2>
+    <p class="muted">Deployment only runs from your Squeek wallet on the KRAIN testnet.</p>
+    <dl class="kv">
+      <dt>Address</dt><dd class="mono" id="rv-address">—</dd>
+      <dt>Wallet</dt><dd id="rv-match">Not connected</dd>
+      <dt>Network</dt><dd id="rv-network">—</dd>
+      <dt>Balance</dt><dd id="rv-balance">—</dd>
+    </dl>
+    <div id="rv-warning"></div>
+    <div class="row" id="switch-row" style="display:none">
+      <button id="switch-net" type="button">Switch to KRAIN Testnet</button>
+    </div>
+  </section>
+
+  <!-- STEP 3 -->
+  <section class="card" id="step3">
+    <h2><span class="step">3</span>Deploy</h2>
+    <p class="muted">Deploys <span class="mono">KrainCounter</span> — a counter that starts at 0; <span class="mono">increment()</span> adds 1. Testnet only, no value.</p>
+    <button id="deploy" class="primary" type="button" disabled>Deploy KrainCounter</button>
+    <div id="status" role="status" aria-live="polite"></div>
+  </section>
+
+  <!-- STEP 4 -->
+  <section class="card" id="step4">
+    <h2><span class="step">4</span>Interact</h2>
+    <div id="result">
+      <p><strong>Contract</strong><br><span class="mono" id="contract"></span><button class="copy-btn" type="button" data-copy="contract">Copy</button></p>
+      <p><strong>Deploy transaction</strong><br><span class="mono" id="tx"></span><button class="copy-btn" type="button" data-copy="tx">Copy</button></p>
+      <p><strong>count():</strong> <span class="count-big" id="count">—</span></p>
+      <p><a id="explorer-contract" href="#" target="_blank" rel="noopener">View contract in explorer</a> · <a id="explorer-tx" href="#" target="_blank" rel="noopener">View transaction in explorer</a></p>
+      <div class="row"><button id="increment" type="button">Call increment()</button><span id="inc-status" class="muted"></span></div>
+    </div>
+    <p id="result-empty" class="muted">Nothing deployed yet — deploy the contract in step 3 and it will appear here.</p>
+  </section>
+
+  <!-- ALTERNATIVE: PASTE KEY -->
+  <section class="card" id="alt-key">
+    <details>
+      <summary>Alternative: paste a private key instead</summary>
+      <p class="muted" style="margin-top:.6rem">If you have no browser wallet, paste the Squeek wallet private key below. <strong>It never leaves this browser:</strong> it is used only to sign the deployment locally, is never stored, and this page talks to nothing but the public Krain RPC.</p>
+      <label for="key">Private key (Squeek wallet)</label>
+      <input id="key" type="password" placeholder="0x..." autocomplete="off" spellcheck="false">
+      <div class="row">
+        <button id="toggle" type="button" class="ghost">Show key</button>
+        <button id="clear" type="button" class="ghost">Clear</button>
+      </div>
+      <p id="key-msg" class="muted"></p>
+    </details>
+  </section>
+
+  <footer>Testnet only — the ETH here has no value. This page talks only to testnet-rpc.krain.ai; a pasted key never leaves this browser.</footer>
+</div>
+
+<script>
+var RPC = 'https://testnet-rpc.krain.ai';
+var EXPLORER = 'https://testnet-explorer.krain.ai';
+var CHAIN_ID = 412346;
+var CHAIN_ID_HEX = '0x64aba';
+var EXPECTED = '0x116d6d7104a56f642cfe613a09b4bedd5fe39d37'; // Squeek wallet
+var ABI = [{"inputs":[],"stateMutability":"nonpayable","type":"constructor"},{"anonymous":false,"inputs":[{"indexed":true,"internalType":"uint256","name":"newCount","type":"uint256"}],"name":"Incremented","type":"event"},{"inputs":[],"name":"count","outputs":[{"internalType":"uint256","name":"","type":"uint256"}],"stateMutability":"view","type":"function"},{"inputs":[],"name":"increment","outputs":[],"stateMutability":"nonpayable","type":"function"}];
+var BYTECODE = '6080604052348015600e575f80fd5b505f805560f08061001e5f395ff3fe6080604052348015600e575f80fd5b50600436106030575f3560e01c806306661abd146034578063d09de08a14604d575b5f80fd5b603b5f5481565b60405190815260200160405180910390f35b60536055565b005b60015f80828254606491906096565b90915550505f805460405190917f20d8a6f5a693f9d1d627a598e8820f7a55ee74c183aa8f1a30e8d4e8dd9a8d8491a2565b8082018082111560b457634e487b7160e01b5f52601160045260245ffd5b9291505056fea264697066735822122068ece116a00e5a36035b8dabdea1a82826874e13de20a5d51e994fdb604ea61064736f6c634300081a0033';
+
+function $(id) { return document.getElementById(id); }
+var readProvider = (typeof ethers !== 'undefined') ? new ethers.JsonRpcProvider(RPC) : null;
+
+var signer = null;          // ethers Signer currently in use (wallet or pasted key)
+var signerKind = null;      // 'wallet' | 'key'
+var signerAddress = null;
+var deployedContract = null;
+
+if (!readProvider) {
+  $('net-status').textContent = 'Could not load ethers — check connection and reload';
+  $('net-pill').classList.add('off');
+}
+
+// --- live network status (public RPC, no wallet needed) ---
+async function refreshBlock() {
+  if (!readProvider) return;
+  try {
+    var n = await readProvider.getBlockNumber();
+    $('net-status').textContent = 'Live · Block #' + n.toLocaleString();
+    $('net-pill').classList.remove('off');
+  } catch (e) {
+    $('net-status').textContent = 'Network unreachable — retrying';
+    $('net-pill').classList.add('off');
+  }
+}
+refreshBlock();
+setInterval(refreshBlock, 15000);
+
+// --- wallet detection on load (so a dead button is never silent) ---
+function diagnoseWallet() {
+  var diag = $('wallet-diag');
+  if (typeof ethers === 'undefined') {
+    diag.innerHTML = '<div class="warn"><strong>The ethers library failed to load.</strong> Check your internet connection and reload the page — nothing on it can run without it.</div>';
+    return;
+  }
+  if (typeof window.ethereum === 'undefined') {
+    diag.innerHTML = '<div class="warn"><strong>No browser wallet detected in this tab.</strong> This page is running inside an app preview, which has no wallet extension, so Connect Wallet cannot pop anything up here. Open this page in your normal browser (Chrome with MetaMask / Rabby) to use Connect Wallet — or use the paste-a-private-key option below, which works right here.</div>';
+    return;
+  }
+  diag.innerHTML = '<div class="good">Browser wallet detected. Click Connect Wallet and approve in your wallet.</div>';
+}
+diagnoseWallet();
+
+// --- review panel ---
+async function refreshReview() {
+  var addrEl = $('rv-address'), matchEl = $('rv-match'), netEl = $('rv-network'),
+      balEl = $('rv-balance'), warnEl = $('rv-warning'), switchRow = $('switch-row');
+  warnEl.innerHTML = '';
+  switchRow.style.display = 'none';
+  $('deploy').disabled = true;
+
+  if (!signerAddress) {
+    addrEl.textContent = '—';
+    matchEl.textContent = 'Not connected';
+    netEl.textContent = '—';
+    balEl.textContent = '—';
+    return;
+  }
+  addrEl.textContent = signerAddress;
+  var isSqueek = signerAddress.toLowerCase() === EXPECTED.toLowerCase();
+  matchEl.innerHTML = isSqueek
+    ? '<span class="ok">Matches your Squeek wallet.</span>'
+    : '<span class="bad">NOT your Squeek wallet (' + EXPECTED + '). Deploy is disabled.</span>';
+  if (!isSqueek) {
+    netEl.textContent = '—';
+    balEl.textContent = '—';
+    warnEl.innerHTML = '<div class="warn">This address is not the Squeek wallet. Switch to the Squeek account in your wallet, or use the paste-key option below.</div>';
+    return;
+  }
+  try {
+    // Check the chain the signer will actually sign on: the wallet's own
+    // chain for a connected wallet, the Krain RPC for a pasted key.
+    var chainId = CHAIN_ID;
+    if (signer && signer.provider) {
+      var net = await signer.provider.getNetwork();
+      chainId = Number(net.chainId);
+    }
+    var onCorrectChain = chainId === CHAIN_ID;
+    netEl.textContent = onCorrectChain
+      ? 'KRAIN Testnet (412346)'
+      : 'Wrong network (chain ' + chainId + ') — needs 412346';
+    if (!onCorrectChain) {
+      balEl.textContent = '—';
+      warnEl.innerHTML = '<div class="warn">Your wallet is on the wrong network. Switch to KRAIN Testnet to continue.</div>';
+      if (signerKind === 'wallet') switchRow.style.display = 'flex';
+      return;
+    }
+    var bal = await readProvider.getBalance(signerAddress);
+    balEl.innerHTML = '<strong>' + ethers.formatEther(bal) + ' test ETH</strong>';
+    if (bal === 0n) {
+      warnEl.innerHTML = '<div class="warn">No test ETH yet — claim the faucet first at <a href="https://testnet-faucet.krain.ai" target="_blank" rel="noopener">testnet-faucet.krain.ai</a> (0.1 test ETH per address, per 24h).</div>';
+      return;
+    }
+    $('deploy').disabled = false;
+  } catch (e) {
+    netEl.textContent = 'Could not read network — retrying';
+    balEl.textContent = '—';
+  }
+}
+
+function resetSigner() {
+  signer = null; signerKind = null; signerAddress = null;
+  $('disconnect').style.display = 'none';
+  $('connect-msg').textContent = '';
+  refreshReview();
+}
+
+// --- wallet connection (EIP-1193) ---
+$('connect').addEventListener('click', async function () {
+  var msg = $('connect-msg');
+  if (typeof ethers === 'undefined') {
+    msg.innerHTML = '<span class="bad">The ethers library failed to load.</span> Check your internet connection and reload the page.';
+    return;
+  }
+  if (typeof window.ethereum === 'undefined') {
+    msg.innerHTML = '<div class="warn"><strong>No browser wallet found in this tab.</strong> This page is inside an app preview with no wallet extension. Open it in your normal browser (Chrome with MetaMask / Rabby) to connect a wallet — or use the paste-a-private-key option below, which works right here.</div>';
+    return;
+  }
+  msg.textContent = 'Waiting for your wallet…';
+  try {
+    var provider = new ethers.BrowserProvider(window.ethereum);
+    await provider.send('eth_requestAccounts', []);
+    var s = await provider.getSigner();
+    var addr = await s.getAddress();
+    signer = s; signerKind = 'wallet'; signerAddress = addr;
+    $('disconnect').style.display = '';
+    msg.innerHTML = '<span class="ok">Connected.</span> Your wallet will ask you to approve the deployment signature in step 3.';
+    await refreshReview();
+  } catch (e) {
+    if (e && (e.code === 4001 || /rejected/i.test(e.message || ''))) {
+      msg.innerHTML = '<span class="bad">Connection rejected in your wallet.</span> Click Connect Wallet and approve to continue.';
+    } else {
+      msg.innerHTML = '<span class="bad">Could not connect: ' + (e && e.message ? e.message : e) + '</span>';
+    }
+  }
+});
+
+$('disconnect').addEventListener('click', function () {
+  // Injected providers cannot be force-disconnected; this clears this page's use of it.
+  resetSigner();
+  $('connect-msg').textContent = 'Disconnected on this page. Your wallet itself stays as it is.';
+});
+
+$('switch-net').addEventListener('click', async function () {
+  var msg = $('connect-msg');
+  try {
+    await window.ethereum.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: CHAIN_ID_HEX }] });
+    msg.textContent = 'Switched. Checking…';
+    if (signerKind === 'wallet') {
+      var provider = new ethers.BrowserProvider(window.ethereum);
+      signer = await provider.getSigner();
+    }
+    await refreshReview();
+  } catch (e) {
+    if (e && e.code === 4902) {
+      try {
+        await window.ethereum.request({
+          method: 'wallet_addEthereumChain',
+          params: [{
+            chainId: CHAIN_ID_HEX,
+            chainName: 'KRAIN Testnet',
+            rpcUrls: [RPC],
+            nativeCurrency: { name: 'ETH', symbol: 'ETH', decimals: 18 },
+            blockExplorerUrls: [EXPLORER]
+          }]
+        });
+        msg.textContent = 'Network added. Checking…';
+        await refreshReview();
+      } catch (e2) {
+        msg.innerHTML = '<span class="bad">Could not add the network: ' + (e2 && e2.message ? e2.message : e2) + '</span>';
+      }
+    } else if (e && e.code === 4001) {
+      msg.innerHTML = '<span class="bad">Network switch rejected in your wallet.</span>';
+    } else {
+      msg.innerHTML = '<span class="bad">Could not switch network: ' + (e && e.message ? e.message : e) + '</span>';
+    }
+  }
+});
+
+if (typeof window.ethereum !== 'undefined' && window.ethereum.on) {
+  window.ethereum.on('accountsChanged', async function (accounts) {
+    if (!accounts || accounts.length === 0) { resetSigner(); return; }
+    if (signerKind !== 'wallet') return;
+    try {
+      var provider = new ethers.BrowserProvider(window.ethereum);
+      signer = await provider.getSigner();
+      signerAddress = await signer.getAddress();
+      await refreshReview();
+    } catch (e) { resetSigner(); }
+  });
+  window.ethereum.on('chainChanged', async function () {
+    if (signerKind === 'wallet') {
+      try {
+        var provider = new ethers.BrowserProvider(window.ethereum);
+        signer = await provider.getSigner();
+      } catch (e) { /* review refresh below still runs */ }
+      await refreshReview();
+    }
+  });
+}
+
+// --- paste-key alternative ---
+$('toggle').addEventListener('click', function () {
+  var k = $('key');
+  var show = k.type === 'password';
+  k.type = show ? 'text' : 'password';
+  $('toggle').textContent = show ? 'Hide key' : 'Show key';
+});
+$('clear').addEventListener('click', function () {
+  $('key').value = '';
+  $('key-msg').textContent = '';
+  if (signerKind === 'key') resetSigner();
+});
+
+$('key').addEventListener('input', async function () {
+  var k = $('key').value.trim();
+  var msg = $('key-msg');
+  if (typeof ethers === 'undefined') {
+    msg.innerHTML = '<span class="bad">The ethers library failed to load.</span> Check your connection and reload.';
+    return;
+  }
+  if (signerKind === 'key') { signer = null; signerKind = null; signerAddress = null; }
+  if (!k) { msg.textContent = ''; refreshReview(); return; }
+  try {
+    var w = new ethers.Wallet(k);
+    signer = w.connect(readProvider);
+    signerKind = 'key';
+    signerAddress = w.address;
+    var match = w.address.toLowerCase() === EXPECTED.toLowerCase();
+    msg.innerHTML = match
+      ? '<span class="ok">Key belongs to your Squeek wallet.</span> The Deploy button in step 3 is now live.'
+      : '<span class="bad">This key is NOT the Squeek wallet (' + EXPECTED + '). Deploy stays disabled.</span>';
+    await refreshReview();
+  } catch (e) {
+    msg.innerHTML = '<span class="bad">That does not look like a valid private key.</span>';
+    refreshReview();
+  }
+});
+
+// --- copy buttons ---
+document.querySelectorAll('[data-copy]').forEach(function (btn) {
+  btn.addEventListener('click', async function () {
+    var text = $(btn.getAttribute('data-copy')).textContent.trim();
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      var old = btn.textContent;
+      btn.textContent = 'Copied';
+      setTimeout(function () { btn.textContent = old; }, 1500);
+    } catch (e) { /* clipboard unavailable in this context; text is selectable on screen */ }
+  });
+});
+
+// --- deploy ---
+$('deploy').addEventListener('click', async function () {
+  if (!signer || !signerAddress) return;
+  var statusEl = $('status');
+  $('deploy').disabled = true;
+  statusEl.textContent = signerKind === 'wallet'
+    ? 'Sending deployment transaction — your wallet will ask you to approve the signature…'
+    : 'Sending deployment transaction…';
+  try {
+    var factory = new ethers.ContractFactory(ABI, BYTECODE, signer);
+    deployedContract = await factory.deploy();
+    var txHash = deployedContract.deploymentTransaction().hash;
+    statusEl.textContent = 'Transaction sent: ' + txHash +
+      '\nWaiting for it to be mined — the Krain chain only makes a block when a transaction arrives, so this can take a while…';
+    await deployedContract.waitForDeployment();
+    var address = await deployedContract.getAddress();
+    var count = await deployedContract.count();
+    $('contract').textContent = address;
+    $('tx').textContent = txHash;
+    $('count').textContent = count.toString();
+    $('explorer-contract').href = EXPLORER + '/address/' + address;
+    $('explorer-tx').href = EXPLORER + '/tx/' + txHash;
+    $('result').style.display = 'block';
+    $('result-empty').style.display = 'none';
+    statusEl.textContent = 'Deployed.';
+    $('deploy').disabled = false;
+  } catch (e) {
+    if (e && (e.code === 4001 || /rejected/i.test(e.message || ''))) {
+      statusEl.textContent = 'Signature rejected in your wallet. Nothing was sent — try again when ready.';
+    } else {
+      statusEl.textContent = 'Deployment failed: ' + (e && e.message ? e.message : e);
+    }
+    $('deploy').disabled = false;
+  }
+});
+
+// --- interact ---
+$('increment').addEventListener('click', async function () {
+  if (!deployedContract) return;
+  var s = $('inc-status');
+  s.textContent = 'Sending…';
+  try {
+    var tx = await deployedContract.increment();
+    s.textContent = 'Sent ' + tx.hash + ', waiting for a block…';
+    await tx.wait();
+    var count = await deployedContract.count();
+    $('count').textContent = count.toString();
+    s.textContent = 'Done.';
+  } catch (e) {
+    s.textContent = 'Failed: ' + (e && e.message ? e.message : e);
+  }
+});
+</script>
+</body>
+</html>
